@@ -289,7 +289,25 @@ export async function handleRequest(request, env = {}, fetchImpl = globalThis.fe
         });
         const data = res.ok ? await res.json() : null;
         if (data?.isValid) {
-          return jsonResp({ ok: true, rail: 'x402', payer: data.payer || null, message: 'Authorized via x402 v2 facilitator' }, 200);
+          const sRes = await fetchImpl(`${facilitatorUrl.replace(/\/+$/, '')}/settle`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ x402Version: 2, paymentPayload: parsed.payload, paymentRequirements: requirement })
+          });
+          const sData = sRes.ok ? await sRes.json() : null;
+          if (!sData?.success) {
+            return jsonResp({ ...challengeBody, invalidReason: sData?.errorReason || 'Facilitator settlement failed' }, 402, { 'PAYMENT-REQUIRED': headerValue });
+          }
+          const paymentResponseHeader = utf8ToBase64(JSON.stringify({
+            success: true,
+            transaction: sData.transaction || null,
+            network: sData.network || network
+          }));
+          return jsonResp(
+            { ok: true, rail: 'x402', payer: data.payer || null, transaction: sData.transaction || null, message: 'Authorized & settled via x402 v2 facilitator' },
+            200,
+            { 'PAYMENT-RESPONSE': paymentResponseHeader }
+          );
         }
         return jsonResp({ ...challengeBody, invalidReason: data?.invalidReason || 'Facilitator rejected payment' }, 402, { 'PAYMENT-REQUIRED': headerValue });
       } catch (err) {
