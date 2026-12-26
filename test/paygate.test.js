@@ -105,10 +105,17 @@ test('createPaygate returns 402 with PAYMENT-REQUIRED header when unpaid and 200
   assert.equal(ctx.rail, 'api_key');
 });
 
-test('createPaygate verifies x402 PAYMENT-SIGNATURE via facilitator', async () => {
+test('createPaygate verifies AND settles x402 PAYMENT-SIGNATURE via facilitator (rejects unsettled replay)', async () => {
+  const calls = [];
   const mockFetch = async (url) => {
-    assert.ok(url.endsWith('/verify'));
-    return new Response(JSON.stringify({ isValid: true, payer: '0xabc' }), { status: 200 });
+    calls.push(url);
+    if (url.endsWith('/verify')) {
+      return new Response(JSON.stringify({ isValid: true, payer: '0xabc' }), { status: 200 });
+    }
+    if (url.endsWith('/settle')) {
+      return new Response(JSON.stringify({ success: true, transaction: '0xtx999', network: 'eip155:84532' }), { status: 200 });
+    }
+    throw new Error('Unexpected URL');
   };
   const gate = createPaygate({
     routes: { 'POST /batch': { maxAmountRequired: '2000' } },
@@ -124,9 +131,29 @@ test('createPaygate verifies x402 PAYMENT-SIGNATURE via facilitator', async () =
     (_req, ctx) => new Response(JSON.stringify(ctx), { status: 200 })
   );
   assert.equal(res.status, 200);
+  assert.ok(res.headers.get('PAYMENT-RESPONSE'));
+  assert.equal(calls.length, 2);
   const ctx = await res.json();
   assert.equal(ctx.rail, 'x402');
   assert.equal(ctx.payer, '0xabc');
+  assert.equal(ctx.transaction, '0xtx999');
+
+  // If /settle fails (e.g. replayed nonce), must return 402
+  const failSettleGate = createPaygate({
+    routes: { 'POST /batch': { maxAmountRequired: '2000' } },
+    fetchImpl: async (url) => url.endsWith('/verify')
+      ? new Response(JSON.stringify({ isValid: true, payer: '0xabc' }), { status: 200 })
+      : new Response(JSON.stringify({ success: false, errorReason: 'Nonce already settled' }), { status: 200 })
+  });
+  const replayRes = await failSettleGate.handle(
+    new Request('https://example.com/batch', {
+      method: 'POST',
+      headers: { 'PAYMENT-SIGNATURE': sig },
+      body: '{}'
+    }),
+    () => new Response('should-not-run', { status: 200 })
+  );
+  assert.equal(replayRes.status, 402);
 });
 
 test('createPaygate enforces maxBodyBytes with 413', async () => {
