@@ -1,0 +1,36 @@
+{
+  "name": "@themoonlightlabs/x402-paygate",
+  "version": "1.0.0",
+  "description": "Zero-dependency x402 v2 HTTP-402, Stripe webhook, and timing-safe API key payment rail library and Cloudflare Worker middleware.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./crypto": "./src/crypto.js",
+    "./x402": "./src/x402.js",
+    "./stripe": "./src/stripe.js",
+    "./manifest": "./src/manifest.js",
+    "./middleware": "./src/middleware.js"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "check:worker": "node --check worker/index.js"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "keywords": [
+    "x402",
+    "http-402",
+    "cloudflare-workers",
+    "stripe",
+    "micropayments",
+    "usdc",
+    "payment-rails"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/TheMoonlightLabs/x402-paygate"
+  }
+}
