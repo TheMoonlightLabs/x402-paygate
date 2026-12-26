@@ -4,8 +4,10 @@ import {
   DEFAULT_USDC_BASE_SEPOLIA,
   buildPaymentRequired,
   parsePaymentSignature,
-  verifyWithFacilitator
+  verifyWithFacilitator,
+  settleWithFacilitator
 } from './x402.js';
+import { utf8ToBase64 } from './crypto.js';
 import { verifyApiKey } from './stripe.js';
 import { buildWellKnownX402 } from './manifest.js';
 
@@ -111,7 +113,33 @@ export function createPaygate({
         fetchImpl
       });
       if (verification.isValid) {
-        return next(request, { paid: true, rail: 'x402', payer: verification.payer });
+        const settlement = await settleWithFacilitator({
+          facilitatorUrl,
+          paymentPayload: parsed.payload,
+          paymentRequirements: challenge.requirement,
+          fetchImpl
+        });
+        if (!settlement.success) {
+          return jsonResp(
+            { ...challenge.body, invalidReason: settlement.errorReason || 'Facilitator settlement failed' },
+            402,
+            { 'PAYMENT-REQUIRED': challenge.headerValue }
+          );
+        }
+        const paymentResponseHeader = utf8ToBase64(JSON.stringify({
+          success: true,
+          transaction: settlement.transaction,
+          network: settlement.network
+        }));
+        const downstream = await next(request, {
+          paid: true,
+          rail: 'x402',
+          payer: verification.payer,
+          transaction: settlement.transaction
+        });
+        const headers = new Headers(downstream.headers);
+        headers.set('PAYMENT-RESPONSE', paymentResponseHeader);
+        return new Response(downstream.body, { status: downstream.status, statusText: downstream.statusText, headers });
       }
       return jsonResp(
         { ...challenge.body, invalidReason: verification.invalidReason },
