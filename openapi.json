@@ -1,0 +1,42 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "x402-paygate API",
+    "version": "1.0.0",
+    "description": "Zero-dependency x402 v2 HTTP-402, Stripe webhook, and timing-safe API key payment rail library and Cloudflare Worker middleware.",
+    "license": {
+      "name": "MIT",
+      "url": "https://github.com/TheMoonlightLabs/x402-paygate/blob/master/LICENSE"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://an-sable-x402-paygate.moonlightlabs.workers.dev",
+      "description": "Public Cloudflare Worker"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "summary": "Health check",
+        "responses": { "200": { "description": "Service is healthy" } }
+      }
+    },
+    "/.well-known/x402": {
+      "get": {
+        "summary": "x402 v2 machine-readable payment manifest",
+        "responses": { "200": { "description": "x402 payment discovery manifest" } }
+      }
+    },
+    "/api/demo/paid": {
+      "post": {
+        "summary": "Metered demo endpoint gated by x402 PAYMENT-SIGNATURE or API key",
+        "responses": {
+          "200": { "description": "Paid response" },
+          "402": { "description": "Payment required (PAYMENT-REQUIRED header)" },
+          "413": { "description": "Payload exceeds maxBodyBytes" }
+        }
+      }
+    }
+  }
+}

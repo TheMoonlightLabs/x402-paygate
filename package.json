@@ -12,6 +12,12 @@
     "./manifest": "./src/manifest.js",
     "./middleware": "./src/middleware.js"
   },
+  "files": [
+    "src/",
+    "README.md",
+    "LICENSE",
+    "openapi.json"
+  ],
   "scripts": {
     "test": "node --test test/*.test.js",
     "check:worker": "node --check worker/index.js"
@@ -28,6 +34,9 @@
     "usdc",
     "payment-rails"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "license": "MIT",
   "repository": {
     "type": "git",
